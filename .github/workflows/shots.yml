@@ -1,0 +1,26 @@
+name: shots
+on:
+  push:
+    branches: [shots-8974]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: frontend
+      - run: npx storybook build -c .sbtmp -o /tmp/sbout --quiet
+        working-directory: frontend
+      - run: |
+          (cd /tmp/sbout && python3 -m http.server 6006 >/dev/null 2>&1 &)
+          sleep 3
+          for s in before after; do
+            google-chrome --headless=new --no-sandbox --disable-gpu --window-size=1200,760 --virtual-time-budget=30000 --screenshot=/tmp/embedded-$s.png "http://127.0.0.1:6006/iframe.html?id=tmpembedded--$s&viewMode=story"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: /tmp/embedded-*.png
