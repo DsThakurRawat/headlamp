@@ -1,5 +1,7 @@
 name: shots
 on:
+  pull_request:
+  workflow_dispatch:
   push:
     branches: [shots-8974]
 jobs:
