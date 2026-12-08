@@ -260,3 +260,91 @@ describe('WorkloadDetails Deployment replicas', () => {
     });
   });
 });
+
+describe('WorkloadDetails guards for missing spec/status fields', () => {
+  beforeEach(() => {
+    mockDetailsGrid.mockReset();
+  });
+
+  function extraInfoRows(item: any) {
+    render(
+      <TestContext>
+        <WorkloadDetails workloadKind={fakeWorkloadKind} name="web" namespace="default" />
+      </TestContext>
+    );
+    return mockDetailsGrid.mock.calls[0][0].extraInfo(item);
+  }
+
+  it('renders the strategy type when rollingUpdate is omitted', () => {
+    const rows = extraInfoRows({
+      kind: 'Deployment',
+      metadata: { name: 'web', namespace: 'default' },
+      spec: { strategy: { type: 'RollingUpdate' } },
+      status: {},
+    });
+
+    const row = rows.find((r: any) => r?.name === 'Strategy Type');
+    expect(row.hide).toBe(false);
+    expect(row.value).toBe('RollingUpdate');
+  });
+
+  it('renders - for omitted maxUnavailable and maxSurge', () => {
+    const rows = extraInfoRows({
+      kind: 'Deployment',
+      metadata: { name: 'web', namespace: 'default' },
+      spec: { strategy: { type: 'RollingUpdate', rollingUpdate: { maxUnavailable: 1 } } },
+      status: {},
+    });
+
+    const row = rows.find((r: any) => r?.name === 'Strategy Type');
+    expect(row.value).toBe('RollingUpdate. Max unavailable: 1, max surge: -');
+  });
+
+  it('shows the Replicas row from status when spec.replicas is omitted', () => {
+    const rows = extraInfoRows({
+      kind: 'Deployment',
+      metadata: { name: 'web', namespace: 'default' },
+      spec: {},
+      status: { replicas: 2, readyReplicas: 2 },
+    });
+
+    const row = rows.find((r: any) => r?.name === 'Replicas');
+    expect(row.hide).toBe(false);
+    expect(row.value.props.dict).toEqual({
+      Ready: 2,
+      'Up to date': 0,
+      Available: 0,
+      Total: 2,
+    });
+  });
+
+  it('does not crash the Replicas row when status is not yet populated', () => {
+    const rows = extraInfoRows({
+      kind: 'Deployment',
+      metadata: { name: 'web', namespace: 'default' },
+      spec: { replicas: 3 },
+    });
+
+    const row = rows.find((r: any) => r?.name === 'Replicas');
+    expect(row.hide).toBe(false);
+    expect(row.value.props.dict).toEqual({
+      Desired: 3,
+      Ready: 0,
+      'Up to date': 0,
+      Available: 0,
+      Total: 0,
+    });
+  });
+
+  it('does not crash extraInfo when spec is undefined', () => {
+    const rows = extraInfoRows({
+      kind: 'Deployment',
+      metadata: { name: 'web', namespace: 'default' },
+    });
+
+    const strategyRow = rows.find((r: any) => r?.name === 'Strategy Type');
+    expect(strategyRow.hide).toBe(true);
+    const selectorRow = rows.find((r: any) => r?.name === 'Selector');
+    expect(selectorRow.value).toBeFalsy();
+  });
+});
